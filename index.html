@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SIGNAL AI</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:#03060d;--card:#0b1426;--line:#1d2b48;--text:#e8eefc;--mute:#8494b5;--up:#1fd286;--down:#ff4d61;--acc:#3b7bff;color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.45 system-ui,sans-serif;max-width:520px;margin:auto;
+padding:calc(12px + env(safe-area-inset-top) + var(--tg-content-safe-area-inset-top,0px)) 12px calc(150px + env(safe-area-inset-bottom))}
+h1{font-size:20px;letter-spacing:1px}h2{font-size:15px;margin-bottom:8px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px}
+select,input,button{font:inherit;color:var(--text);background:#101d36;border:1px solid var(--line);border-radius:10px;padding:10px;width:100%}
+button{cursor:pointer}small,.m{color:var(--mute);font-size:13px}
+.chips{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.chips button{padding:9px 0;font-size:13px}.chips .on{background:var(--acc);border-color:var(--acc)}
+.BUY{color:var(--up)}.SELL{color:var(--down)}.WAIT{color:var(--mute)}
+.big{font-size:40px;font-weight:800}
+.row{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--line);font-size:13px}
+.pick{display:flex;justify-content:space-between;margin-top:5px;text-align:left;padding:8px 10px}
+.count{font-size:30px;font-weight:800;text-align:center;padding:10px 0;font-variant-numeric:tabular-nums}
+.pick.sel{border:2px solid var(--acc)}
+#modal{position:fixed;inset:0;background:#000c;display:flex;align-items:center;justify-content:center;padding:20px;z-index:5}
+#modal[hidden]{display:none}
+#box{width:100%;max-width:360px;background:var(--card);border:2px solid var(--line);border-radius:20px;padding:20px;text-align:center}
+.sig{font-size:36px;font-weight:900;border-radius:16px;padding:18px;margin:12px 0;color:#021;background:var(--mute)}
+.sig.BUY{background:var(--up);color:#021}.sig.SELL{background:var(--down);color:#200}
+.mini{text-align:left;margin:8px 0}.mini .row{font-size:12px;padding:2px 0}
+#box{max-height:100%;overflow-y:auto}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom));z-index:3}
+nav button{border:0;background:none;color:var(--mute);font-weight:700}nav .on{background:#101d36;color:var(--acc)}
+#go[hidden]{display:none}
+#go{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(68px + env(safe-area-inset-bottom));width:min(496px,calc(100% - 24px));background:var(--acc);font-weight:700;padding:16px;z-index:2}
+#go:disabled{opacity:.6}
+.load{height:4px;margin-top:8px;border-radius:4px;background:linear-gradient(90deg,transparent,var(--acc),transparent) 0/50% 100% no-repeat;animation:l 1s linear infinite}
+@keyframes l{from{background-position:-100% 0}to{background-position:200% 0}}
+@media(prefers-reduced-motion:reduce){.load{animation:none}}
+/* оформление */
+body{background:radial-gradient(120% 40% at 50% 0,#13285a 0,var(--bg) 100%) fixed var(--bg)}
+svg{width:22px;height:22px;fill:currentColor;flex:none}
+header{display:flex;align-items:center;gap:10px}
+header i{display:grid;place-items:center;width:42px;height:42px;border-radius:14px;background:linear-gradient(135deg,var(--acc),#7b4dff)}
+section{border-radius:22px;padding:16px;background:linear-gradient(160deg,#101d38,#0a1224);box-shadow:0 8px 24px #0006}
+section[hidden]{display:none}
+button{border-radius:14px;transition:transform .1s}button:active{transform:scale(.97)}
+#scan,#go{display:flex;align-items:center;justify-content:center;gap:8px}
+.chips button{border-radius:999px}
+.pick{background:#0d1830;padding:11px 14px;align-items:center}.pick b{color:var(--up)}.pick.sel{background:#17305f}
+#go{border:0;border-radius:999px;background:linear-gradient(135deg,var(--acc),#7b4dff);box-shadow:0 8px 24px #3b7bff66}
+nav{background:#0a1224f2;border-radius:24px 24px 0 0}
+nav button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;padding:4px}
+nav .on{background:none;color:var(--text)}
+nav svg{box-sizing:content-box;padding:4px 18px;border-radius:999px}
+nav .on svg{background:#24406f}
+#box{border-radius:28px;box-shadow:0 20px 60px #000a}
+progress{width:100%;height:10px;margin:8px 0;accent-color:var(--acc)}progress[hidden]{display:none}
+</style>
+</head>
+<body>
+<header><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2v11h3v9l7-12h-4l4-8z"/></svg></i><h1>SIGNAL AI</h1></header>
+<small>Анализ рынка. Сделки не выполняются автоматически.</small>
+
+<div id="tabMain">
+<section><h2>Топ-10 пар по истории</h2><small id="topinfo"></small><div id="top"></div>
+  <button id="scan" style="margin-top:8px"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.65 6.35A8 8 0 1019.73 14h-2.08A6 6 0 1112 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4z"/></svg><span>Обновить топ</span></button></section>
+<section><h2>Таймфрейм</h2><div class="chips" id="tfs"></div></section>
+<section hidden>
+  <b id="pname"></b><select hidden id="pair" aria-label="Валютная пара"></select>
+  <div class="row"><span>Цена</span><b id="price">—</b></div>
+  <div class="row"><span>Тренд</span><b id="trend">—</b></div>
+</section>
+
+
+<section hidden><h2>Сигнал</h2><div id="signal" class="m">Выберите пару и нажмите «Анализировать».</div></section>
+</div>
+<div id="tabAuto" hidden><section><h2>Авто-анализ</h2><small id="autoinfo">Ожидание проверки…</small><progress id="autobar" max="100" value="0" hidden></progress><div id="auto"></div>
+  <small>1м, 5м, 10м, 15м. От 100 проверенных сигналов, точность по истории выше 50%. Ниже 55,6% при выплате 80% это убыток. Работает, пока приложение открыто.</small></section></div>
+<nav><button id="navMain" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg><span>Главная</span></button><button id="navAuto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2v11h3v9l7-12h-4l4-8z"/></svg><span>Авто-анализ</span></button></nav>
+<div id="modal" hidden><div id="box" role="dialog" aria-modal="true"><div id="pop"></div><button id="close">Закрыть</button></div></div>
+<button id="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 3H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2V5a2 2 0 00-2-2zM9 17H7v-7h2zm4 0h-2V7h2zm4 0h-2v-4h2z"/></svg><span>АНАЛИЗИРОВАТЬ</span></button>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+let PAIRS=['EUR/USD','GBP/USD','USD/JPY','AUD/USD','USD/CAD','NZD/USD','EUR/JPY','GBP/JPY','EUR/GBP','GBP/AUD'];
+// [название, секунды, гранулярность API (0 = тики)]
+const TFS=[['5с',5,0],['10с',10,0],['15с',15,0],['30с',30,0],['1м',60,60],['5м',300,300],
+ ['10м',600,600],['15м',900,900],['30м',1800,1800],['1ч',3600,3600]];
+const MIN_TESTS=30;
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},
+ set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+let selected=store.get('psa_tf',['1м']).slice(0,1), busy=false;
+
+const RU={BUY:'ПОКУПКА',SELL:'ПРОДАЖА',WAIT:'ЖДАТЬ'};
+
+/* Telegram */
+const tg=window.Telegram?.WebApp;
+if(tg){tg.ready();tg.expand();
+ try{tg.setHeaderColor('#03060d');tg.setBackgroundColor('#03060d')}catch{}
+ const c=tg.themeParams?.button_color;if(c)document.documentElement.style.setProperty('--acc',c);}
+
+/* ===== Источник данных: открытый WebSocket Deriv, без ключа.
+   Возвращает свечи по возрастанию времени: {t (сек, UTC), o,h,l,c} ===== */
+function api(pair,g,count=5000){
+ return new Promise((ok,fail)=>{
+  const ws=new WebSocket('wss://api.derivws.com/trading/v1/options/ws/public');
+  const end=(f,v)=>{clearTimeout(timer);ws.onclose=null;ws.close();f(v)};
+  const timer=setTimeout(()=>end(fail,new Error('сервер не отвечает')),15000);
+  ws.onerror=ws.onclose=()=>end(fail,new Error('нет соединения с сервером котировок'));
+  ws.onopen=()=>ws.send(JSON.stringify({ticks_history:'frx'+pair.replace('/',''),end:'latest',count,
+   ...(g?{style:'candles',granularity:g}:{style:'ticks'})}));
+  ws.onmessage=e=>{
+   const j=JSON.parse(e.data);
+   if(j.error)return end(fail,new Error(j.error.message));
+   const k=g?j.candles?.map(x=>({t:+x.epoch,o:+x.open,h:+x.high,l:+x.low,c:+x.close}))
+    :j.history?.times.map((t,i)=>{const p=+j.history.prices[i];return{t:+t,o:p,h:p,l:p,c:p}});
+   k?.length?end(ok,k):end(fail,new Error('пустой ответ'));
+  };
+ });
+}
+// Группирует в свечи нужного таймфрейма, оставляет только закрытые
+function build(raw,tf){
+ const sec=tf[1],now=Date.now()/1000,map=new Map();
+ for(const x of raw){const t=Math.floor(x.t/sec)*sec,a=map.get(t);
+  if(!a)map.set(t,{...x,t});else{a.h=Math.max(a.h,x.h);a.l=Math.min(a.l,x.l);a.c=x.c}}
+ const k=[...map.values()].filter(x=>x.t+sec<=now);
+ return tf[2]?k:k.slice(1); // первая тиковая свеча может быть неполной
+}
+
+/* ===== Индикаторы (каждое значение использует только прошлые данные) ===== */
+const ema=(a,n)=>{let p=a[0];return a.map(v=>p+=(v-p)*2/(n+1))};
+const avg=a=>a.reduce((s,v)=>s+v,0)/a.length;
+function indicators(k){
+ const c=k.map(x=>x.c);
+ const e9=ema(c,9),e21=ema(c,21),e50=ema(c,50),e12=ema(c,12),e26=ema(c,26);
+ const macd=c.map((_,i)=>e12[i]-e26[i]),sig=ema(macd,9);
+ let g=0,l=0;
+ const rsi=c.map((v,i)=>{if(!i)return 50;const d=v-c[i-1],n=Math.min(i,14);
+  g+=(Math.max(d,0)-g)/n;l+=(Math.max(-d,0)-l)/n;return g+l?100*g/(g+l):50});
+ const K=k.map((x,i)=>{const w=k.slice(Math.max(0,i-13),i+1),h=Math.max(...w.map(y=>y.h)),lo=Math.min(...w.map(y=>y.l));return h>lo?100*(x.c-lo)/(h-lo):50});
+ const D=K.map((_,i)=>avg(K.slice(Math.max(0,i-2),i+1)));
+ return i=>{
+  const w=c.slice(i-19,i+1),m=avg(w),sd=Math.sqrt(avg(w.map(v=>(v-m)**2)));
+  const s=Math.sign, list=[
+   ['RSI',rsi[i].toFixed(1),rsi[i]>50&&rsi[i]<70?1:rsi[i]<50&&rsi[i]>30?-1:0],
+   ['MACD',(macd[i]-sig[i]).toFixed(5),s(macd[i]-sig[i])],
+   ['EMA 9/21',(e9[i]-e21[i]).toFixed(5),s(e9[i]-e21[i])],
+   ['SMA 20',m.toFixed(5),s(c[i]-m)],
+   ['Bollinger',(m-2*sd).toFixed(5)+' – '+(m+2*sd).toFixed(5),c[i]<m-2*sd?1:c[i]>m+2*sd?-1:0],
+   ['Stochastic',K[i].toFixed(0)+' / '+D[i].toFixed(0),K[i]>D[i]&&K[i]<80?1:K[i]<D[i]&&K[i]>20?-1:0]];
+  const trend=e21[i]>e50[i]&&c[i]>e50[i]?1:e21[i]<e50[i]&&c[i]<e50[i]?-1:0;
+  const score=list.reduce((a,x)=>a+x[2],0);
+  return {list,trend,score,dir:trend===1&&score>=3?'BUY':trend===-1&&score<=-3?'SELL':'WAIT'};
+ };
+}
+// Проверка на истории: сигнал после закрытия свечи i, вход через одну свечу, результат по свече i+2
+function backtest(k,at,dir){
+ let n=0,w=0;
+ const step=Math.min(...k.slice(1,50).map((x,i)=>x.t-k[i].t));
+ for(let i=50;i<k.length-2;i++){
+  if(k[i+2].t-k[i].t!==2*step)continue;
+  if(at(i).dir!==dir)continue;
+  const x=k[i+2],d=x.c-x.o;if(!d)continue;
+  n++;if((d>0)===(dir==='BUY'))w++;
+ }
+ return {n,w};
+}
+
+/* ===== Анализ ===== */
+const arrow=t=>t>0?'<span class="BUY">Восходящий</span>':t<0?'<span class="SELL">Нисходящий</span>':'Боковой';
+const esc=s=>String(s).replace(/[&<>"]/g,m=>'&#'+m.charCodeAt(0)+';');
+async function analyze(){
+ if(busy||!selected.length)return;
+ busy=true;$('go').disabled=true;
+ const pair=$('pair').value,cache={},out=[],res=[];
+ $('signal').innerHTML='<div id="wait">Анализ…</div><div class="load"></div>';
+ $('pop').innerHTML=`<h2>${pair}</h2><p>Анализ…</p><div class="load"></div>`;$('modal').hidden=false;
+ $('price').textContent=$('trend').textContent='—';
+ for(const tf of TFS.filter(t=>selected.includes(t[0]))){
+  const [name,sec,int]=tf;
+  try{
+   const raw=cache[int]??=await api(pair,int);
+   const k=build(raw,tf);
+   if(k.length<60)throw new Error('мало свечей');
+   if(Date.now()/1000-(k.at(-1).t+sec)>(sec<60?20:Math.max(sec,180)))throw new Error('рынок закрыт или котировки устарели');
+   const at=indicators(k),r=at(k.length-1),b=r.dir==='WAIT'?null:backtest(k,at,r.dir);
+   // сигнал действует на следующую свечу
+   const start=(Math.floor(Date.now()/1000/sec)+1)*sec;
+   res.push({...r,b,start,sec,name});
+   $('price').textContent=raw.at(-1).c;$('trend').innerHTML=arrow(r.trend);
+   const acc=!b?'':b.n>=MIN_TESTS?`Историческая точность: ${(100*b.w/b.n).toFixed(1)}% (проверено ${b.n})`:`Проверено сигналов: ${b.n}. Мало для оценки (нужно ${MIN_TESTS})`;
+   out.push(`<p style="margin-top:10px">${name} <span class="big ${r.dir}">${RU[r.dir]}</span></p>
+    ${r.dir==='WAIT'?'':`<div data-start="${start}" data-end="${start+sec}" class="timer"></div>`}<small>${acc}</small>
+    ${r.list.map(x=>`<div class="row"><span>${x[0]}: ${x[1]}</span><b class="${x[2]>0?'BUY':x[2]<0?'SELL':'WAIT'}">${x[2]>0?RU.BUY:x[2]<0?RU.SELL:RU.WAIT}</b></div>`).join('')}`);
+  }catch(e){out.push(`<p style="margin-top:10px"><b>${name}: Нет данных для анализа</b><br><small>${esc(e.message)}</small></p>`)}
+ }
+ // Общий итог: нужно большинство таймфреймов и ни одного противоположного
+ let total='',pop='<div class="sig">ЖДАТЬ</div><p>Нет данных для анализа</p>';
+ if(res.length){
+  const b=res.filter(r=>r.dir==='BUY').length,s=res.filter(r=>r.dir==='SELL').length;
+  const dir=b>res.length/2&&!s?'BUY':s>res.length/2&&!b?'SELL':'WAIT';
+  total=`<div>${pair}: общий итог <span class="big ${dir}">${RU[dir]}</span></div>`;
+  if(dir==='WAIT')pop=`<div class="sig">ЖДАТЬ</div><p>Сделку не открывать: индикаторы не совпадают.</p>`;
+  else{
+   const ok=res.filter(r=>r.dir===dir),n=ok.reduce((a,r)=>a+r.b.n,0),w=ok.reduce((a,r)=>a+r.b.w,0),f=ok[0];
+   pop=`<div class="sig ${dir}">${dir==='BUY'?'▲':'▼'} ${RU[dir]}</div><div class="big">${n>=MIN_TESTS?(100*w/n).toFixed(1)+'%':'—'}</div><small>${n>=MIN_TESTS?'по истории':'мало данных'}, проверено ${n}. Не гарантия.</small>
+    <div class="count timer" data-say="1" data-start="${f.start}" data-end="${f.start+f.sec}"></div><p>Таймфрейм и экспирация: ${f.name}</p>`;
+  }
+  tg?.HapticFeedback?.notificationOccurred(dir==='WAIT'?'warning':'success');
+ }
+ $('signal').innerHTML=total+out.join('');
+ const mini=res[0]?'<div class="mini">'+res[0].list.map(x=>{const d=x[2]>0?'BUY':x[2]<0?'SELL':'WAIT';return `<div class="row"><span>${x[0]}: ${x[1]}</span><b class="${d}">${RU[d]}</b></div>`}).join('')+'</div>':'';
+ $('pop').innerHTML=`<h2>${pair}</h2>`+pop+mini+(res.length?'':out.join(''));$('modal').hidden=false;
+ 
+ busy=false;$('go').disabled=false;tick();
+}
+
+
+const time=t=>new Date(t*1000).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+const mmss=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+function tick(){
+ const now=Math.floor(Date.now()/1000);
+ document.querySelectorAll('.timer').forEach(e=>{const a=+e.dataset.start,b=+e.dataset.end;
+  if(e.dataset.say&&now>=a&&now<b){delete e.dataset.say;if(now-a<3)announce()}
+  e.textContent=now<a?`Вход через ${mmss(a-now)}, экспирация ${mmss(b-a)}`:now<b?`Сигнал действует ещё ${mmss(b-now)}`:'Время сигнала истекло'});
+ drawAuto();
+}
+
+/* ===== Топ-10 ===== */
+function speak(text){try{const u=new SpeechSynthesisUtterance(text);u.lang='ru-RU';speechSynthesis.speak(u)}catch{}}
+function announce(){speak('Входите сейчас');tg?.HapticFeedback?.notificationOccurred('success')}
+let scanId=0;
+async function scan(){
+ const id=++scanId,tf=TFS.find(t=>selected.includes(t[0])),rows=[];
+ if(!tf){$('top').textContent='';$('topinfo').textContent='Выберите таймфрейм.';return}
+ for(const [i,p] of PAIRS.entries()){
+  $('topinfo').textContent=`${tf[0]}: проверка ${i+1} из ${PAIRS.length}…`;
+  let n=0,w=0;
+  try{
+   const k=build(await api(p,tf[2]),tf),at=indicators(k);
+   for(const d of ['BUY','SELL']){const r=backtest(k,at,d);n+=r.n;w+=r.w}
+  }catch{}
+  if(id!==scanId)return; // выбран другой таймфрейм
+  rows.push({p,n,rate:n>=MIN_TESTS?100*w/n:null});
+ }
+ rows.sort((a,b)=>(b.rate??-1)-(a.rate??-1));
+ store.set('psa_top',{tf:tf[0],at:Date.now()/1000,rows});drawTop();
+}
+function drawTop(){
+ const saved=store.get('psa_top',null);
+ if(!saved){$('topinfo').textContent='Нажмите «Обновить топ».';return}
+ const rows=saved.rows;
+ $('topinfo').textContent=`Таймфрейм ${saved.tf}, рассчитан ${time(saved.at)}`;
+ $('top').innerHTML=rows.map((r,i)=>`<button class="pick${r.p===$('pair').value?' sel':''}" data-p="${r.p}"><span>${i+1}. ${r.p}</span><span>${r.rate===null?'нет данных':`<b>${r.rate.toFixed(1)}%</b> <small>(${r.n})</small>`}</span></button>`).join('');
+}
+$('scan').onclick=scan;
+$('top').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;
+ if(busy)return;
+ $('pair').value=b.dataset.p;$('pair').onchange();
+ document.querySelectorAll('.pick').forEach(x=>x.classList.toggle('sel',x===b))};
+
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+/* ===== Авто-сигналы: проверка после закрытия каждой новой свечи ===== */
+const AUTO=['1м','5м','10м','15м'],found={},seen={};
+let autoRun=false,fresh=0;
+async function autoScan(){
+ if(autoRun||busy||document.hidden)return;
+ autoRun=true;
+ const due=TFS.filter(t=>AUTO.includes(t[0])&&seen[t[0]]!==Math.floor(Date.now()/1000/t[1])&&Date.now()/1000%t[1]>=3);
+ let done=0;
+ const progress=name=>{const pc=Math.round(100*done/(due.length*PAIRS.length));
+  $('autobar').hidden=false;$('autobar').value=pc;$('autoinfo').textContent=`Проверка ${name}: ${pc}%`};
+ for(const tf of due){
+  const [name,sec,g]=tf,now=Date.now()/1000,bucket=Math.floor(now/sec),list=[];
+  let ok=0;
+  for(const p of PAIRS){
+   progress(name);done++;
+   try{
+    const k=build(await api(p,g,2000),tf);
+    if(k.length<60||Date.now()/1000-(k.at(-1).t+sec)>Math.max(sec,180))continue;
+    ok++;
+    const at=indicators(k),r=at(k.length-1);
+    if(r.dir==='WAIT')continue;
+    const b=backtest(k,at,r.dir),rate=100*b.w/b.n;
+    if(b.n>=100&&rate>50)list.push({p,name,dir:r.dir,rate,n:b.n,start:(bucket+1)*sec});
+   }catch{}
+  }
+  found[name]=list;
+  if(ok){seen[name]=bucket;fresh=Date.now()} // при ошибке повторим при следующем закрытии
+  drawAuto();
+ }
+ autoRun=false;$('autobar').hidden=true;drawAuto();
+}
+function drawAuto(){
+ if(!autoRun){
+  const left=Math.ceil((60000-(Date.now()-3000)%60000)/1000);
+  $('autoinfo').textContent=(fresh?`Проверено на 100% в ${new Date(fresh).toLocaleTimeString('ru-RU')}. `:'Нет свежих данных. ')+`Следующая проверка через ${mmss(left)}`;
+ }
+ const now=Math.floor(Date.now()/1000),list=Object.values(found).flat().filter(x=>x.start>now).sort((a,b)=>b.rate-a.rate);
+ $('auto').innerHTML=list.length?list.map(x=>`<div class="row"><span>${x.p}, ${x.name}<br><small>вход через ${mmss(x.start-now)}</small></span><b class="${x.dir}">${RU[x.dir]}</b><b>${x.rate.toFixed(1)}% <small>(${x.n})</small></b></div>`).join(''):'<p class="m">Сильных сигналов нет.</p>';
+}
+// запуск сразу после закрытия свечи (все таймфреймы кратны минуте)
+function schedule(){setTimeout(async()=>{
+ while(busy||autoRun)await sleep(1000);
+ await autoScan();schedule()},60000-Date.now()%60000+3000)}
+autoScan();schedule();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoScan()});
+function tab(auto){$('tabMain').hidden=auto;$('go').hidden=auto;$('tabAuto').hidden=!auto;
+ $('navAuto').className=auto?'on':'';$('navMain').className=auto?'':'on';scrollTo(0,0)}
+$('navMain').onclick=()=>tab(false);$('navAuto').onclick=()=>tab(true);
+
+/* ===== Интерфейс ===== */
+function drawPairs(){$('pair').innerHTML=PAIRS.map(p=>`<option>${p}</option>`).join('')}
+function paintTfs(){for(const b of $('tfs').children){const on=selected.includes(b.textContent);
+ b.className=on?'on':'';b.setAttribute('aria-pressed',on)}}
+TFS.forEach(([n])=>{const b=document.createElement('button');b.textContent=n;
+ b.onclick=()=>{if(busy||selected[0]===n)return;selected=[n];store.set('psa_tf',selected);paintTfs();$('pop').textContent='';};
+ $('tfs').append(b)});
+paintTfs();
+$('close').onclick=()=>$('modal').hidden=true;
+$('pair').onchange=()=>{$('pname').textContent=$('pair').value;$('pop').textContent='';$('price').textContent=$('trend').textContent='—';$('signal').textContent='Нажмите «Анализировать».'};
+$('go').onclick=()=>{speak(' ');analyze()};
+drawPairs();$('pname').textContent=$('pair').value;drawTop();tick();setInterval(tick,1000);
+</script>
+</body>
+</html>
